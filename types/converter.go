@@ -62,33 +62,24 @@ func TIMESTAMP_NANOSToTime(nanos int64, adjustedToUTC bool) time.Time {
 	}
 }
 
-//From Spark
-//https://github.com/apache/spark/blob/b9f2f78de59758d1932c1573338539e485a01112/sql/catalyst/src/main/scala/org/apache/spark/sql/catalyst/util/DateTimeUtils.scala#L47
+// From Spark
+// https://github.com/apache/spark/blob/b9f2f78de59758d1932c1573338539e485a01112/sql/catalyst/src/main/scala/org/apache/spark/sql/catalyst/util/DateTimeUtils.scala#L47
 const (
 	JULIAN_DAY_OF_EPOCH int64 = 2440588
 	MICROS_PER_DAY      int64 = 3600 * 24 * 1000 * 1000
+	secondsPerDay             = 24 * 60 * 60
 )
 
-//From Spark
-//https://github.com/apache/spark/blob/b9f2f78de59758d1932c1573338539e485a01112/sql/catalyst/src/main/scala/org/apache/spark/sql/catalyst/util/DateTimeUtils.scala#L180
+// INT96 timestamps store a Julian day and nanoseconds since UTC midnight.
 func toJulianDay(t time.Time) (int32, int64) {
-	utc := t.UTC()
-	nanos := utc.UnixNano()
-	micros := nanos / time.Microsecond.Nanoseconds()
-
-	julianUs := micros + JULIAN_DAY_OF_EPOCH*MICROS_PER_DAY
-	days := int32(julianUs / MICROS_PER_DAY)
-	us := (julianUs % MICROS_PER_DAY) * 1000
-	return days, us
+	midnight := t.UTC().Truncate(24 * time.Hour)
+	days := midnight.Unix()/secondsPerDay + JULIAN_DAY_OF_EPOCH
+	return int32(days), t.Sub(midnight).Nanoseconds()
 }
 
-//From Spark
-//https://github.com/apache/spark/blob/b9f2f78de59758d1932c1573338539e485a01112/sql/catalyst/src/main/scala/org/apache/spark/sql/catalyst/util/DateTimeUtils.scala#L170
 func fromJulianDay(days int32, nanos int64) time.Time {
-	nanos = ((int64(days)-JULIAN_DAY_OF_EPOCH)*MICROS_PER_DAY + nanos/1000) * 1000
-	sec, nsec := nanos/time.Second.Nanoseconds(), nanos%time.Second.Nanoseconds()
-	t := time.Unix(sec, nsec)
-	return t.UTC()
+	seconds := (int64(days) - JULIAN_DAY_OF_EPOCH) * secondsPerDay
+	return time.Unix(seconds, nanos).UTC()
 }
 
 func TimeToINT96(t time.Time) string {
