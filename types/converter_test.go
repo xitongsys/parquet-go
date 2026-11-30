@@ -1,6 +1,7 @@
 package types
 
 import (
+	"encoding/binary"
 	"testing"
 	"time"
 
@@ -16,6 +17,31 @@ func TestINT96(t *testing.T) {
 		t.Error("INT96 error: ", t1, t2)
 	}
 
+}
+
+func TestINT96TimestampFields(t *testing.T) {
+	// INT96 stores nanoseconds since UTC midnight followed by the Julian day.
+	tests := []struct {
+		instant time.Time
+		day     uint32
+		nanos   uint64
+	}{
+		{time.Unix(-1, 999999999).UTC(), 2440587, 86399999999999},
+		{time.Date(1970, 1, 1, 1, 0, 0, 1, time.FixedZone("UTC+1", 3600)), 2440588, 1},
+		{time.Date(2000, 1, 1, 12, 0, 0, 123456789, time.UTC), 2451545, 43200123456789},
+		{time.Date(2500, 1, 1, 0, 0, 0, 0, time.UTC), 2634167, 0},
+	}
+	for _, tt := range tests {
+		var wire [12]byte
+		binary.LittleEndian.PutUint64(wire[:8], tt.nanos)
+		binary.LittleEndian.PutUint32(wire[8:], tt.day)
+		if got := TimeToINT96(tt.instant); got != string(wire[:]) {
+			t.Errorf("TimeToINT96(%v) = %x, want %x", tt.instant, got, wire)
+		}
+		if got := INT96ToTime(string(wire[:])); !got.Equal(tt.instant) || got.Location() != time.UTC {
+			t.Errorf("INT96ToTime(%x) = %v, want %v", wire, got, tt.instant.UTC())
+		}
+	}
 }
 
 func TestDECIMAL(t *testing.T) {
