@@ -171,6 +171,10 @@ func (page *Page) EncodingValues(valuesBuf []interface{}) []byte {
 	}
 	if encodingMethod == parquet.Encoding_RLE {
 		bitWidth := page.Info.Length
+		if *page.Schema.Type == parquet.Type_BOOLEAN {
+			// booleans are RLE-encoded with bit width 1
+			bitWidth = 1
+		}
 		return encoding.WriteRLEBitPackedHybrid(valuesBuf, bitWidth, *page.Schema.Type)
 
 	} else if encodingMethod == parquet.Encoding_DELTA_BINARY_PACKED {
@@ -655,13 +659,24 @@ func ReadDataPageValues(bytesReader *bytes.Reader, encodingMethod parquet.Encodi
 		return buf[:cnt], err
 
 	} else if encodingMethod == parquet.Encoding_RLE {
+		if dataType == parquet.Type_BOOLEAN {
+			// RLE-encoded booleans use bit width 1; the schema type length is 0
+			bitWidth = 1
+		}
 		values, err := encoding.ReadRLEBitPackedHybrid(bytesReader, bitWidth, 0)
 		if err != nil {
 			return res, err
 		}
+		if uint64(len(values)) < cnt {
+			return res, fmt.Errorf("RLE page has %d values, expected %d", len(values), cnt)
+		}
 		if dataType == parquet.Type_INT32 {
 			for i := 0; i < len(values); i++ {
 				values[i] = int32(values[i].(int64))
+			}
+		} else if dataType == parquet.Type_BOOLEAN {
+			for i := 0; i < len(values); i++ {
+				values[i] = values[i].(int64) != 0
 			}
 		}
 		return values[:cnt], nil
