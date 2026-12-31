@@ -5,6 +5,7 @@ import (
 	"encoding/gob"
 	"errors"
 	"fmt"
+	"math"
 	"reflect"
 	"strconv"
 	"strings"
@@ -769,11 +770,25 @@ type FuncTable interface {
 	MinMaxSize(minVal interface{}, maxVal interface{}, val interface{}) (interface{}, interface{}, int32)
 }
 
+func isNaN(v interface{}) bool {
+	switch x := v.(type) {
+	case float32:
+		return math.IsNaN(float64(x))
+	case float64:
+		return math.IsNaN(x)
+	default:
+		return false
+	}
+}
+
 func Min(table FuncTable, a interface{}, b interface{}) interface{} {
-	if a == nil {
+	if a == nil || isNaN(a) {
+		if isNaN(b) {
+			return nil
+		}
 		return b
 	}
-	if b == nil {
+	if b == nil || isNaN(b) {
 		return a
 	}
 	if table.LessThan(a, b) {
@@ -784,10 +799,13 @@ func Min(table FuncTable, a interface{}, b interface{}) interface{} {
 }
 
 func Max(table FuncTable, a interface{}, b interface{}) interface{} {
-	if a == nil {
+	if a == nil || isNaN(a) {
+		if isNaN(b) {
+			return nil
+		}
 		return b
 	}
-	if b == nil {
+	if b == nil || isNaN(b) {
 		return a
 	}
 	if table.LessThan(a, b) {
