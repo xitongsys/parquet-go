@@ -80,8 +80,8 @@ func TableToDataPages(table *Table, pageSize int32, compressType parquet.Compres
 		var size int32 = 0
 		var numValues int32 = 0
 
-		var maxVal interface{} = table.Values[i]
-		var minVal interface{} = table.Values[i]
+		var maxVal interface{}
+		var minVal interface{}
 		var nullCount = int64(0)
 
 		funcTable := common.FindFuncTable(pT, cT, logT)
